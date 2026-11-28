@@ -10,7 +10,8 @@ import lombok.*;
 @Getter
 @Setter
 @Entity
-@Table(name = "documents")
+@Table(name = "documents",
+        indexes = @Index(name = "idx_documents_owner_id", columnList = "owner_id"))
 public class Document {
 
     @Id

@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** accounts and login are implemented. Documents, RAG, PR reviewer, and analytics are planned.
+**Status:** accounts, login, and document upload/list/delete are implemented. Text extraction, RAG, PR reviewer, and analytics are planned.
 
 ## 1. Requirements
 
@@ -42,15 +42,15 @@
 
 ## 2. API list
 
-| Method | Path | Auth | Purpose | Status |
-|---|---|---|---|---|
-| GET | /api/health | Public | Liveness check | Done |
-| POST | /api/auth/register | Public | Create an account | Done |
-| POST | /api/auth/login | Public | Returns a JWT | Done |
-| GET | /api/me | Logged in | Current user's id and email | Done |
-| POST | /api/documents | Logged in | Upload a PDF or .docx | Planned |
-| GET | /api/documents | Logged in | List my documents | Planned |
-| DELETE | /api/documents/{id} | Logged in (owner) | Delete my document and its chunks | Planned |
+| Method | Path | Auth | Purpose | Status  |
+|---|---|---|---|---------|
+| GET | /api/health | Public | Liveness check | Done    |
+| POST | /api/auth/register | Public | Create an account | Done    |
+| POST | /api/auth/login | Public | Returns a JWT | Done    |
+| GET | /api/me | Logged in | Current user's id and email | Done    |
+| POST | /api/documents | Logged in | Upload a PDF or .docx | Done    |
+| GET | /api/documents | Logged in | List my documents | Done    |
+| DELETE | /api/documents/{id} | Logged in (owner) | Delete my document and its chunks | Done      |
 | POST | /api/chat | Logged in | Ask a question, streamed answer with sources | Planned |
 | POST | /api/webhooks/github | Signature only | Receive pull request events | Planned |
 | GET | /api/reviews | Logged in | List reviews and their status | Planned |
@@ -121,3 +121,9 @@
 | Queue for ingestion and reviews | Fast responses, retries, and safe handling of slow AI calls | More moving parts and the need for idempotent workers |
 | Refuse when sources are missing | Trust over helpfulness | Some questions get "I don't know" even when the model could guess |
 | Read-only DB user and SELECT validation for analytics | Defence in depth against prompt injection | Some valid queries may be rejected |
+
+## 7. Known gaps (current)
+- Uploaded files are stored on local disk. Production needs object storage such as S3.
+- The documents list is not paginated.
+- No upload rate limit, malware scan, or duplicate detection.
+- The file signature check is a first filter only. Real parsing during extraction will catch more.

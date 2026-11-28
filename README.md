@@ -32,8 +32,10 @@ One web platform with three modules:
 ## Roadmap
 
 - [x] Repository and Spring Boot skeleton
-- [ ] Database, user login (JWT)
-- [ ] Knowledge assistant (RAG, streaming, citations, evals)
+- [x] Database, user login (JWT)
+- [x] React login page
+- [x] Document upload, list, delete
+- [ ] Knowledge assistant (text extraction, chunking, RAG, streaming, citations, evals)
 - [ ] First deployment
 - [ ] PR reviewer
 - [ ] Analytics module
