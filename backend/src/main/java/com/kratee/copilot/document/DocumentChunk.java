@@ -29,4 +29,9 @@ public class DocumentChunk {
 
     @Column(nullable = false, columnDefinition = "text")
     private String text;
+
+    @Column(columnDefinition = "vector(768)")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VECTOR)
+    @org.hibernate.annotations.Array(length = 768)
+    private float[] embedding;
 }

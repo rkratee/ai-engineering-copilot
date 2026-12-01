@@ -17,17 +17,20 @@ public class DocumentWorker {
     private final TextExtractor extractor;
     private final Chunker chunker;
     private final DocumentChunkRepository chunkRepository;
+    private final EmbeddingService embeddingService;
 
     public DocumentWorker(DocumentRepository documents,
                           FileStorageService storage,
                           TextExtractor extractor,
                           Chunker chunker,
-                          DocumentChunkRepository chunkRepository) {
+                          DocumentChunkRepository chunkRepository,
+                          EmbeddingService embeddingService) {
         this.documents = documents;
         this.storage = storage;
         this.extractor = extractor;
         this.chunker = chunker;
         this.chunkRepository = chunkRepository;
+        this.embeddingService = embeddingService;
     }
 
     @Scheduled(fixedDelay = 5000)
@@ -47,7 +50,7 @@ public class DocumentWorker {
                 List<Chunk> chunks = chunker.split(pages);
 
                 List<DocumentChunk> rows = chunks.stream()
-                        .map(c -> new DocumentChunk(null, doc.getId(), c.index(), c.page(), c.text()))
+                        .map(c -> new DocumentChunk(null, doc.getId(), c.index(), c.page(), c.text(), embeddingService.embed(c.text())))
                         .toList();
                 chunkRepository.deleteByDocumentId(doc.getId());
                 chunkRepository.saveAll(rows);
