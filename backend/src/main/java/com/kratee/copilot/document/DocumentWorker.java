@@ -15,13 +15,19 @@ public class DocumentWorker {
     private final DocumentRepository documents;
     private final FileStorageService storage;
     private final TextExtractor extractor;
+    private final Chunker chunker;
+    private final DocumentChunkRepository chunkRepository;
 
     public DocumentWorker(DocumentRepository documents,
                           FileStorageService storage,
-                          TextExtractor extractor) {
+                          TextExtractor extractor,
+                          Chunker chunker,
+                          DocumentChunkRepository chunkRepository) {
         this.documents = documents;
         this.storage = storage;
         this.extractor = extractor;
+        this.chunker = chunker;
+        this.chunkRepository = chunkRepository;
     }
 
     @Scheduled(fixedDelay = 5000)
@@ -38,7 +44,15 @@ public class DocumentWorker {
             try {
                 List<PageText> pages =
                         extractor.extract(storage.pathOf(doc.getId()), doc.getFileName());
-                log.info("Extracted {} pages from {}", pages.size(), doc.getFileName());
+                List<Chunk> chunks = chunker.split(pages);
+
+                List<DocumentChunk> rows = chunks.stream()
+                        .map(c -> new DocumentChunk(null, doc.getId(), c.index(), c.page(), c.text()))
+                        .toList();
+                chunkRepository.deleteByDocumentId(doc.getId());
+                chunkRepository.saveAll(rows);
+
+                log.info("Saved {} chunks from {}", rows.size(), doc.getFileName());
                 documents.claim(doc.getId(), DocumentStatus.PROCESSING, DocumentStatus.READY);
             } catch (Exception e) {
                 log.error("Extraction failed for {}", doc.getFileName(), e);
