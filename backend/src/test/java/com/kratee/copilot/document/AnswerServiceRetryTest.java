@@ -1,19 +1,19 @@
 package com.kratee.copilot.document;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
-
-import java.util.List;
-
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 
 class AnswerServiceRetryTest {
 
@@ -22,6 +22,7 @@ class AnswerServiceRetryTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         AnswerService service = new AnswerService(builder, "fake-key");
+
         String ok = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hello from fake\"}]}}]}";
 
         server.expect(requestTo(containsString("generateContent")))
@@ -48,7 +49,7 @@ class AnswerServiceRetryTest {
                     .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
         }
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class,
+        AnswerServiceBusyException ex = assertThrows(AnswerServiceBusyException.class,
                 () -> service.askRaw("any question", List.of()));
 
         assertEquals("The answer service is busy, please try again", ex.getMessage());

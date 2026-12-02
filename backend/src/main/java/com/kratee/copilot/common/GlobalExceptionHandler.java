@@ -1,6 +1,7 @@
 package com.kratee.copilot.common;
 
 import com.kratee.copilot.document.DocumentNotFoundException;
+import com.kratee.copilot.document.AnswerServiceBusyException;
 import com.kratee.copilot.document.InvalidFileException;
 import com.kratee.copilot.user.EmailAlreadyExistsException;
 import java.util.HashMap;
@@ -46,5 +47,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, String>> handleTooLarge() {
         return ResponseEntity.status(413).body(Map.of("error", "File too large (max 10 MB)"));
+    }
+
+    @ExceptionHandler(AnswerServiceBusyException.class)
+    public ResponseEntity<Map<String, String>> handleBusy(AnswerServiceBusyException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", ex.getMessage()));
     }
 }

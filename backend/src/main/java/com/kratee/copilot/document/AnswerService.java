@@ -61,7 +61,7 @@ public class AnswerService {
             } catch (HttpServerErrorException.ServiceUnavailable
                      | HttpClientErrorException.TooManyRequests e) {
                 if (attempt == 3) {
-                    throw new IllegalStateException("The answer service is busy, please try again", e);
+                    throw new AnswerServiceBusyException("The answer service is busy, please try again", e);
                 }
                 try {
                     Thread.sleep(waitMs);
@@ -72,6 +72,6 @@ public class AnswerService {
                 waitMs *= 2;
             }
         }
-        throw new IllegalStateException("The answer service is busy, please try again");
+        throw new AnswerServiceBusyException("The answer service is busy, please try again", null);
     }
 }
