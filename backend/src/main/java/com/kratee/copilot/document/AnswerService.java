@@ -5,6 +5,8 @@ import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
@@ -42,13 +44,32 @@ public class AnswerService {
         Map<String, Object> body = Map.of(
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
 
-        JsonNode result =  client.post()
-                .uri(URL)
-                .header("x-goog-api-key", apiKey)
-                .header("Content-Type", "application/json")
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class);
-        return result.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText();
+        long waitMs = 1000;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                JsonNode result = client.post()
+                        .uri(URL)
+                        .header("x-goog-api-key", apiKey)
+                        .header("Content-Type", "application/json")
+                        .body(body)
+                        .retrieve()
+                        .body(JsonNode.class);
+                return result.path("candidates").path(0).path("content")
+                        .path("parts").path(0).path("text").asText();
+            } catch (HttpServerErrorException.ServiceUnavailable
+                     | HttpClientErrorException.TooManyRequests e) {
+                if (attempt == 3) {
+                    throw new IllegalStateException("The answer service is busy, please try again", e);
+                }
+                try {
+                    Thread.sleep(waitMs);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while waiting to retry", ie);
+                }
+                waitMs *= 2;
+            }
+        }
+        throw new IllegalStateException("The answer service is busy, please try again");
     }
 }
