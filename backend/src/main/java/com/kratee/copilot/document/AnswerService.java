@@ -17,10 +17,12 @@ public class AnswerService {
     private static final String URL =
             "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
 
-    private final RestClient client = RestClient.create();
+    private final RestClient client;
     private final String apiKey;
 
-    public AnswerService(@Value("${GEMINI_API_KEY}") String apiKey) {
+    public AnswerService(RestClient.Builder builder,
+                         @Value("${GEMINI_API_KEY}") String apiKey) {
+        this.client = builder.build();
         this.apiKey = apiKey;
     }
 
