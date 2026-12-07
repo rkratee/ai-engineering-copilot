@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { clearToken, getToken, login, me, register, setToken } from './api'
+import Documents from './Documents'
+import Chat from './Chat'
 
 type Profile = { id: string; email: string }
 type Notice = { text: string; kind: 'error' | 'success' }
@@ -54,6 +56,8 @@ export default function App() {
                 <div className="profile">
                     Logged in as <strong>{profile.email}</strong> (id {profile.id})
                 </div>
+                <Chat />
+                <Documents />
                 <button className="btn-primary" onClick={handleLogout}>Log out</button>
             </div>
         )
