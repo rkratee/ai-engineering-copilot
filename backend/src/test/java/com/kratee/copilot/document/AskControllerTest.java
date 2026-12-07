@@ -1,0 +1,65 @@
+package com.kratee.copilot.document;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+
+class AskControllerTest {
+
+    private final SearchService searchService = mock(SearchService.class);
+    private final AnswerService answerService = mock(AnswerService.class);
+    private final AskController controller = new AskController(searchService, answerService);
+    private final Authentication auth = new UsernamePasswordAuthenticationToken("2", null);
+
+    @Test
+    void returnsNotFoundWithoutCallingGeminiWhenNoChunks() {
+        when(searchService.searchWithThreshold(2L, "cake?")).thenReturn(List.of());
+
+        AskResponse response = controller.ask(new AskRequest("cake?"), auth);
+
+        assertEquals("I could not find that in your documents", response.answer());
+        assertTrue(response.pages().isEmpty());
+        verifyNoInteractions(answerService);
+    }
+
+    @Test
+    void returnsAnswerAndSortedDistinctPages() {
+        DocumentChunk c1 = new DocumentChunk();
+        c1.setPage(3);
+        DocumentChunk c2 = new DocumentChunk();
+        c2.setPage(1);
+        DocumentChunk c3 = new DocumentChunk();
+        c3.setPage(3);
+        List<ScoredChunk> chunks = List.of(
+                new ScoredChunk(c1, 0.3), new ScoredChunk(c2, 0.35), new ScoredChunk(c3, 0.4));
+
+        when(searchService.searchWithThreshold(2L, "skills?")).thenReturn(chunks);
+        when(answerService.askRaw("skills?", chunks)).thenReturn("Hello");
+
+        AskResponse response = controller.ask(new AskRequest("skills?"), auth);
+
+        assertEquals("Hello", response.answer());
+        assertEquals(List.of(1, 3), response.pages());
+    }
+
+    @Test
+    void propagatesBusyExceptionWhenAnswerServiceIsBusy() {
+        DocumentChunk c1 = new DocumentChunk();
+        c1.setPage(1);
+        List<ScoredChunk> chunks = List.of(new ScoredChunk(c1, 0.3));
+
+        when(searchService.searchWithThreshold(2L, "skills?")).thenReturn(chunks);
+        when(answerService.askRaw("skills?", chunks))
+                .thenThrow(new AnswerServiceBusyException("The answer service is busy, please try again", null));
+
+        assertThrows(AnswerServiceBusyException.class,
+                () -> controller.ask(new AskRequest("skills?"), auth));
+    }
+}
