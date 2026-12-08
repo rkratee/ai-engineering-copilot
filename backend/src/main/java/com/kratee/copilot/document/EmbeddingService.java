@@ -3,6 +3,7 @@ package com.kratee.copilot.document;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -12,14 +13,25 @@ import org.springframework.web.client.RestClient;
 @Component
 public class EmbeddingService {
 
-    private static final String URL =
+    private static final String GEMINI_URL =
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:embedContent";
 
     private final RestClient client = RestClient.create();
     private final String apiKey;
+    private final String url;
+    private final long initialWaitMs;
 
+    // Used by Spring in production
+    @Autowired
     public EmbeddingService(@Value("${GEMINI_API_KEY}") String apiKey) {
+        this(apiKey, GEMINI_URL, 5000);
+    }
+
+    // Used by tests: fake server URL and a tiny wait
+    EmbeddingService(String apiKey, String url, long initialWaitMs) {
         this.apiKey = apiKey;
+        this.url = url;
+        this.initialWaitMs = initialWaitMs;
     }
 
     public float[] embed(String text) {
@@ -38,11 +50,11 @@ public class EmbeddingService {
     }
 
     private EmbedReply callWithRetry(Map<String, Object> body) {
-        long waitMs = 5000;
+        long waitMs = initialWaitMs;
         for (int attempt = 1; attempt <= 3; attempt++) {
             try {
                 return client.post()
-                        .uri(URL)
+                        .uri(url)
                         .header("x-goog-api-key", apiKey)
                         .header("Content-Type", "application/json")
                         .body(body)

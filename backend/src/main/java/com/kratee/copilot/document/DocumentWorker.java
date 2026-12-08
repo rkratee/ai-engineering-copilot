@@ -60,7 +60,7 @@ public class DocumentWorker {
                 log.info("Saved {} chunks from {}", rows.size(), doc.getFileName());
                 documents.claim(doc.getId(), DocumentStatus.PROCESSING, DocumentStatus.READY);
             } catch (Exception e) {
-                log.error("Extraction failed for {}", doc.getFileName(), e);
+                log.error("Processing failed for {}", doc.getFileName(), e);
                 documents.claim(doc.getId(), DocumentStatus.PROCESSING, DocumentStatus.FAILED);
             }
         }
