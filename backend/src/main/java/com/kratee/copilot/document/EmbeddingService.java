@@ -5,6 +5,8 @@ import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
 @Component
@@ -25,13 +27,7 @@ public class EmbeddingService {
                 "content", Map.of("parts", List.of(Map.of("text", text))),
                 "output_dimensionality", 768);
 
-        EmbedReply reply = client.post()
-                .uri(URL)
-                .header("x-goog-api-key", apiKey)
-                .header("Content-Type", "application/json")
-                .body(body)
-                .retrieve()
-                .body(EmbedReply.class);
+        EmbedReply reply = callWithRetry(body);
 
         List<Float> list = reply.embedding().values();
         float[] result = new float[list.size()];
@@ -39,6 +35,34 @@ public class EmbeddingService {
             result[i] = list.get(i);
         }
         return result;
+    }
+
+    private EmbedReply callWithRetry(Map<String, Object> body) {
+        long waitMs = 5000;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                return client.post()
+                        .uri(URL)
+                        .header("x-goog-api-key", apiKey)
+                        .header("Content-Type", "application/json")
+                        .body(body)
+                        .retrieve()
+                        .body(EmbedReply.class);
+            } catch (HttpServerErrorException.ServiceUnavailable
+                     | HttpClientErrorException.TooManyRequests e) {
+                if (attempt == 3) {
+                    throw new EmbeddingBusyException("The embedding service is busy", e);
+                }
+                try {
+                    Thread.sleep(waitMs);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while waiting to retry", ie);
+                }
+                waitMs *= 2;
+            }
+        }
+        throw new EmbeddingBusyException("The embedding service is busy", null);
     }
 
     record Values(List<Float> values) {}

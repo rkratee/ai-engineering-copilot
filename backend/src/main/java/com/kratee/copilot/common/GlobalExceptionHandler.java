@@ -1,7 +1,7 @@
 package com.kratee.copilot.common;
 
-import com.kratee.copilot.document.DocumentNotFoundException;
 import com.kratee.copilot.document.AnswerServiceBusyException;
+import com.kratee.copilot.document.DocumentNotFoundException;
 import com.kratee.copilot.document.InvalidFileException;
 import com.kratee.copilot.user.EmailAlreadyExistsException;
 import java.util.HashMap;
