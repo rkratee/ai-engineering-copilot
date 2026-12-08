@@ -33,4 +33,6 @@ public class Document {
     private DocumentStatus status = DocumentStatus.UPLOADED;
 
     private Instant createdAt = Instant.now();
+
+    private Instant processingStartedAt;
 }

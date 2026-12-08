@@ -1,6 +1,8 @@
 package com.kratee.copilot.document;
 
 import java.util.List;
+import java.time.Instant;
+import java.time.Duration;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,8 +41,8 @@ public class DocumentWorker {
                 documents.findTop10ByStatusOrderByCreatedAtAsc(DocumentStatus.UPLOADED);
 
         for (Document doc : waiting) {
-            int claimed = documents.claim(
-                    doc.getId(), DocumentStatus.UPLOADED, DocumentStatus.PROCESSING);
+            int claimed = documents.claimForProcessing(
+                    doc.getId(), DocumentStatus.UPLOADED, DocumentStatus.PROCESSING, Instant.now());
             if (claimed == 0) {
                 continue; // another worker took it
             }
@@ -61,6 +63,16 @@ public class DocumentWorker {
                 log.error("Extraction failed for {}", doc.getFileName(), e);
                 documents.claim(doc.getId(), DocumentStatus.PROCESSING, DocumentStatus.FAILED);
             }
+        }
+    }
+
+    @Scheduled(fixedDelay = 60000)
+    public void resetStuckDocuments() {
+        Instant cutoff = Instant.now().minus(Duration.ofMinutes(10));
+        int reset = documents.resetStuck(
+                DocumentStatus.PROCESSING, DocumentStatus.UPLOADED, cutoff);
+        if (reset > 0) {
+            log.warn("Reset {} stuck documents", reset);
         }
     }
 }
