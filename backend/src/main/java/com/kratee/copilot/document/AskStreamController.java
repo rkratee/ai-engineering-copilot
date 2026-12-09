@@ -2,6 +2,7 @@ package com.kratee.copilot.document;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -21,11 +22,14 @@ public class AskStreamController {
 
     private final SearchService searchService;
     private final AnswerService answerService;
+    private final AnswerCache answerCache;
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
-    public AskStreamController(SearchService searchService, AnswerService answerService) {
+    public AskStreamController(SearchService searchService, AnswerService answerService,
+                               AnswerCache answerCache) {
         this.searchService = searchService;
         this.answerService = answerService;
+        this.answerCache = answerCache;
     }
 
     @PostMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -35,6 +39,15 @@ public class AskStreamController {
 
         executor.execute(() -> {
             try {
+                Optional<AnswerCache.CachedAnswer> cached =
+                        answerCache.get(ownerId, request.question());
+                if (cached.isPresent()) {
+                    emitter.send(SseEmitter.event().name("answer").data(cached.get().answer()));
+                    emitter.send(SseEmitter.event().name("pages").data(cached.get().pages()));
+                    emitter.complete();
+                    return;
+                }
+
                 List<ScoredChunk> chunks = searchService.searchWithThreshold(ownerId, request.question());
                 if (chunks.isEmpty()) {
                     emitter.send(SseEmitter.event().name("answer")
@@ -42,16 +55,25 @@ public class AskStreamController {
                     emitter.complete();
                     return;
                 }
+
+                StringBuilder fullAnswer = new StringBuilder();
                 answerService.askStream(request.question(), chunks, piece -> {
+                    fullAnswer.append(piece);
                     try {
                         emitter.send(SseEmitter.event().name("answer").data(piece));
                     } catch (IOException e) {
                         throw new IllegalStateException("Client disconnected", e);
                     }
                 });
+
                 List<Integer> pages = chunks.stream()
                         .map(c -> c.chunk().getPage()).distinct().sorted().toList();
                 emitter.send(SseEmitter.event().name("pages").data(pages));
+
+                if (fullAnswer.length() > 0) {
+                    answerCache.put(ownerId, request.question(),
+                            new AnswerCache.CachedAnswer(fullAnswer.toString(), pages));
+                }
                 emitter.complete();
             } catch (AnswerServiceBusyException e) {
                 sendError(emitter, "The answer service is busy, please try again");

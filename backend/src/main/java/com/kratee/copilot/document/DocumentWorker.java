@@ -20,19 +20,22 @@ public class DocumentWorker {
     private final Chunker chunker;
     private final DocumentChunkRepository chunkRepository;
     private final EmbeddingService embeddingService;
+    private final AnswerCache answerCache;
 
     public DocumentWorker(DocumentRepository documents,
                           FileStorageService storage,
                           TextExtractor extractor,
                           Chunker chunker,
                           DocumentChunkRepository chunkRepository,
-                          EmbeddingService embeddingService) {
+                          EmbeddingService embeddingService,
+                          AnswerCache answerCache) {
         this.documents = documents;
         this.storage = storage;
         this.extractor = extractor;
         this.chunker = chunker;
         this.chunkRepository = chunkRepository;
         this.embeddingService = embeddingService;
+        this.answerCache = answerCache;
     }
 
     @Scheduled(fixedDelay = 5000)
@@ -59,6 +62,7 @@ public class DocumentWorker {
 
                 log.info("Saved {} chunks from {}", rows.size(), doc.getFileName());
                 documents.claim(doc.getId(), DocumentStatus.PROCESSING, DocumentStatus.READY);
+                answerCache.clearForOwner(doc.getOwnerId());
             } catch (Exception e) {
                 log.error("Processing failed for {}", doc.getFileName(), e);
                 documents.claim(doc.getId(), DocumentStatus.PROCESSING, DocumentStatus.FAILED);

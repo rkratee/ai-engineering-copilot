@@ -14,8 +14,12 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/documents")
 public class DocumentController {
     private final DocumentService service;
+    private final AnswerCache answerCache;
 
-    public DocumentController(DocumentService service) { this.service = service; }
+    public DocumentController(DocumentService service, AnswerCache answerCache) {
+        this.service = service;
+        this.answerCache = answerCache;
+    }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentResponse> upload(@AuthenticationPrincipal Jwt jwt,
@@ -31,7 +35,9 @@ public class DocumentController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        service.delete(Long.valueOf(jwt.getSubject()), id);
+        Long ownerId = Long.valueOf(jwt.getSubject());
+        service.delete(ownerId, id);
+        answerCache.clearForOwner(ownerId);
         return ResponseEntity.noContent().build();
     }
 }

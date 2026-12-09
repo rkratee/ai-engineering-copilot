@@ -2,10 +2,12 @@ package com.kratee.copilot.document;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -15,7 +17,9 @@ class AskControllerTest {
 
     private final SearchService searchService = mock(SearchService.class);
     private final AnswerService answerService = mock(AnswerService.class);
-    private final AskController controller = new AskController(searchService, answerService);
+    private final AnswerCache answerCache = mock(AnswerCache.class);
+    private final AskController controller =
+            new AskController(searchService, answerService, answerCache);
     private final Authentication auth = new UsernamePasswordAuthenticationToken("2", null);
 
     @Test
@@ -61,5 +65,33 @@ class AskControllerTest {
 
         assertThrows(AnswerServiceBusyException.class,
                 () -> controller.ask(new AskRequest("skills?"), auth));
+    }
+
+    @Test
+    void cacheHitSkipsSearchAndGemini() {
+        when(answerCache.get(2L, "skills?"))
+                .thenReturn(Optional.of(new AnswerCache.CachedAnswer("Saved", List.of(2))));
+
+        AskResponse response = controller.ask(new AskRequest("skills?"), auth);
+
+        assertEquals("Saved", response.answer());
+        assertEquals(List.of(2), response.pages());
+        verifyNoInteractions(searchService);
+        verifyNoInteractions(answerService);
+    }
+
+    @Test
+    void cacheMissSavesTheAnswer() {
+        DocumentChunk c1 = new DocumentChunk();
+        c1.setPage(1);
+        List<ScoredChunk> chunks = List.of(new ScoredChunk(c1, 0.3));
+
+        when(searchService.searchWithThreshold(2L, "skills?")).thenReturn(chunks);
+        when(answerService.askRaw("skills?", chunks)).thenReturn("Hello");
+
+        controller.ask(new AskRequest("skills?"), auth);
+
+        verify(answerCache).put(2L, "skills?",
+                new AnswerCache.CachedAnswer("Hello", List.of(1)));
     }
 }
