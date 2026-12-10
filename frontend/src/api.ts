@@ -59,6 +59,14 @@ export async function askStream(
         },
         body: JSON.stringify({ question }),
     })
+    if (res.status === 429) {
+        const wait = res.headers.get('Retry-After')
+        throw new Error(
+            wait
+                ? `Too many questions. Please try again in ${wait} seconds.`
+                : 'Too many questions. Please wait a moment and try again.'
+        )
+    }
     if (!res.ok || !res.body) {
         throw new Error('Request failed')
     }
