@@ -23,7 +23,9 @@ class AnswerServiceRetryTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         AnswerService service = new AnswerService(builder, "fake-key");
 
-        String ok = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hello from fake\"}]}}]}";
+        String ok = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hello from fake\"}]}}],"
+                + "\"usageMetadata\":{\"promptTokenCount\":100,\"candidatesTokenCount\":20,"
+                + "\"thoughtsTokenCount\":5}}";
 
         server.expect(requestTo(containsString("generateContent")))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
@@ -32,9 +34,11 @@ class AnswerServiceRetryTest {
         server.expect(requestTo(containsString("generateContent")))
                 .andRespond(withSuccess(ok, MediaType.APPLICATION_JSON));
 
-        String answer = service.askRaw("any question", List.of());
+        GeminiAnswer answer = service.askRaw("any question", List.of());
 
-        assertEquals("Hello from fake", answer);
+        assertEquals("Hello from fake", answer.text());
+        assertEquals(100, answer.usage().inputTokens());
+        assertEquals(25, answer.usage().outputTokens());
         server.verify();
     }
 

@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import com.kratee.copilot.usage.UsageService;
+
 import jakarta.validation.Valid;
 
 @RestController
@@ -23,13 +25,15 @@ public class AskStreamController {
     private final SearchService searchService;
     private final AnswerService answerService;
     private final AnswerCache answerCache;
+    private final UsageService usageService;
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
     public AskStreamController(SearchService searchService, AnswerService answerService,
-                               AnswerCache answerCache) {
+                               AnswerCache answerCache, UsageService usageService) {
         this.searchService = searchService;
         this.answerService = answerService;
         this.answerCache = answerCache;
+        this.usageService = usageService;
     }
 
     @PostMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -57,7 +61,7 @@ public class AskStreamController {
                 }
 
                 StringBuilder fullAnswer = new StringBuilder();
-                answerService.askStream(request.question(), chunks, piece -> {
+                TokenUsage usage = answerService.askStream(request.question(), chunks, piece -> {
                     fullAnswer.append(piece);
                     try {
                         emitter.send(SseEmitter.event().name("answer").data(piece));
@@ -65,6 +69,9 @@ public class AskStreamController {
                         throw new IllegalStateException("Client disconnected", e);
                     }
                 });
+
+                usageService.record(ownerId, "answer", AnswerService.MODEL,
+                        usage.inputTokens(), usage.outputTokens());
 
                 List<Integer> pages = chunks.stream()
                         .map(c -> c.chunk().getPage()).distinct().sorted().toList();

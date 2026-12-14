@@ -3,10 +3,11 @@ package com.kratee.copilot.document;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpResponse;
 import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -21,7 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class AnswerService {
 
-    private static final String MODEL = "gemini-3.5-flash-lite";
+    public static final String MODEL = "gemini-3.5-flash-lite";
     private static final String URL =
             "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
 
@@ -52,7 +53,14 @@ public class AnswerService {
         return sb.toString();
     }
 
-    public String askRaw(String question, List<ScoredChunk> chunks) {
+    private TokenUsage readUsage(JsonNode meta) {
+        int input = meta.path("promptTokenCount").asInt(0);
+        int output = meta.path("candidatesTokenCount").asInt(0)
+                + meta.path("thoughtsTokenCount").asInt(0);
+        return new TokenUsage(input, output);
+    }
+
+    public GeminiAnswer askRaw(String question, List<ScoredChunk> chunks) {
         String prompt = buildPrompt(question, chunks);
         Map<String, Object> body = Map.of(
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
@@ -67,8 +75,9 @@ public class AnswerService {
                         .body(body)
                         .retrieve()
                         .body(JsonNode.class);
-                return result.path("candidates").path(0).path("content")
+                String text = result.path("candidates").path(0).path("content")
                         .path("parts").path(0).path("text").asText();
+                return new GeminiAnswer(text, readUsage(result.path("usageMetadata")));
             } catch (HttpServerErrorException.ServiceUnavailable
                      | HttpClientErrorException.TooManyRequests e) {
                 if (attempt == 3) {
@@ -86,10 +95,11 @@ public class AnswerService {
         throw new AnswerServiceBusyException("The answer service is busy, please try again", null);
     }
 
-    public void askStream(String question, List<ScoredChunk> chunks, Consumer<String> onPiece) {
+    public TokenUsage askStream(String question, List<ScoredChunk> chunks, Consumer<String> onPiece) {
         String prompt = buildPrompt(question, chunks);
         Map<String, Object> body = Map.of(
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
+        AtomicReference<TokenUsage> usage = new AtomicReference<>(new TokenUsage(0, 0));
         try {
             String json = new ObjectMapper().writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder()
@@ -114,8 +124,13 @@ public class AnswerService {
                     if (!text.isEmpty()) {
                         onPiece.accept(text);
                     }
+                    JsonNode meta = node.path("usageMetadata");
+                    if (!meta.isMissingNode()) {
+                        usage.set(readUsage(meta));
+                    }
                 }
             });
+            return usage.get();
         } catch (IOException | InterruptedException e) {
             throw new IllegalStateException("Streaming failed", e);
         }

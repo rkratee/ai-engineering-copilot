@@ -13,13 +13,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
+import com.kratee.copilot.usage.UsageService;
+
 class AskControllerTest {
 
     private final SearchService searchService = mock(SearchService.class);
     private final AnswerService answerService = mock(AnswerService.class);
     private final AnswerCache answerCache = mock(AnswerCache.class);
+    private final UsageService usageService = mock(UsageService.class);
     private final AskController controller =
-            new AskController(searchService, answerService, answerCache);
+            new AskController(searchService, answerService, answerCache, usageService);
     private final Authentication auth = new UsernamePasswordAuthenticationToken("2", null);
 
     @Test
@@ -31,6 +34,7 @@ class AskControllerTest {
         assertEquals("I could not find that in your documents", response.answer());
         assertTrue(response.pages().isEmpty());
         verifyNoInteractions(answerService);
+        verifyNoInteractions(usageService);
     }
 
     @Test
@@ -45,7 +49,8 @@ class AskControllerTest {
                 new ScoredChunk(c1, 0.3), new ScoredChunk(c2, 0.35), new ScoredChunk(c3, 0.4));
 
         when(searchService.searchWithThreshold(2L, "skills?")).thenReturn(chunks);
-        when(answerService.askRaw("skills?", chunks)).thenReturn("Hello");
+        when(answerService.askRaw("skills?", chunks))
+                .thenReturn(new GeminiAnswer("Hello", new TokenUsage(100, 20)));
 
         AskResponse response = controller.ask(new AskRequest("skills?"), auth);
 
@@ -78,6 +83,7 @@ class AskControllerTest {
         assertEquals(List.of(2), response.pages());
         verifyNoInteractions(searchService);
         verifyNoInteractions(answerService);
+        verifyNoInteractions(usageService);
     }
 
     @Test
@@ -87,11 +93,27 @@ class AskControllerTest {
         List<ScoredChunk> chunks = List.of(new ScoredChunk(c1, 0.3));
 
         when(searchService.searchWithThreshold(2L, "skills?")).thenReturn(chunks);
-        when(answerService.askRaw("skills?", chunks)).thenReturn("Hello");
+        when(answerService.askRaw("skills?", chunks))
+                .thenReturn(new GeminiAnswer("Hello", new TokenUsage(100, 20)));
 
         controller.ask(new AskRequest("skills?"), auth);
 
         verify(answerCache).put(2L, "skills?",
                 new AnswerCache.CachedAnswer("Hello", List.of(1)));
+    }
+
+    @Test
+    void savesTokenUsageAfterAGeminiCall() {
+        DocumentChunk c1 = new DocumentChunk();
+        c1.setPage(1);
+        List<ScoredChunk> chunks = List.of(new ScoredChunk(c1, 0.3));
+
+        when(searchService.searchWithThreshold(2L, "skills?")).thenReturn(chunks);
+        when(answerService.askRaw("skills?", chunks))
+                .thenReturn(new GeminiAnswer("Hello", new TokenUsage(100, 20)));
+
+        controller.ask(new AskRequest("skills?"), auth);
+
+        verify(usageService).record(2L, "answer", AnswerService.MODEL, 100, 20);
     }
 }

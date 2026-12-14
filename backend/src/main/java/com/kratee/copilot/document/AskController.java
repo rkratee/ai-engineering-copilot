@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kratee.copilot.usage.UsageService;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -17,12 +19,14 @@ public class AskController {
     private final SearchService searchService;
     private final AnswerService answerService;
     private final AnswerCache answerCache;
+    private final UsageService usageService;
 
     public AskController(SearchService searchService, AnswerService answerService,
-                         AnswerCache answerCache) {
+                         AnswerCache answerCache, UsageService usageService) {
         this.searchService = searchService;
         this.answerService = answerService;
         this.answerCache = answerCache;
+        this.usageService = usageService;
     }
 
     @PostMapping
@@ -40,7 +44,11 @@ public class AskController {
             return new AskResponse("I could not find that in your documents", List.of());
         }
 
-        String answer = answerService.askRaw(request.question(), chunks);
+        GeminiAnswer result = answerService.askRaw(request.question(), chunks);
+        String answer = result.text();
+
+        usageService.record(ownerId, "answer", AnswerService.MODEL,
+                result.usage().inputTokens(), result.usage().outputTokens());
 
         List<Integer> pages = chunks.stream()
                 .map(c -> c.chunk().getPage())
