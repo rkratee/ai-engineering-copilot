@@ -12,7 +12,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.kratee.copilot.usage.SpendLimitService;
 import com.kratee.copilot.usage.UsageService;
 
 class AskControllerTest {
@@ -21,8 +23,9 @@ class AskControllerTest {
     private final AnswerService answerService = mock(AnswerService.class);
     private final AnswerCache answerCache = mock(AnswerCache.class);
     private final UsageService usageService = mock(UsageService.class);
-    private final AskController controller =
-            new AskController(searchService, answerService, answerCache, usageService);
+    private final SpendLimitService spendLimitService = mock(SpendLimitService.class);
+    private final AskController controller = new AskController(
+            searchService, answerService, answerCache, usageService, spendLimitService);
     private final Authentication auth = new UsernamePasswordAuthenticationToken("2", null);
 
     @Test
@@ -84,6 +87,7 @@ class AskControllerTest {
         verifyNoInteractions(searchService);
         verifyNoInteractions(answerService);
         verifyNoInteractions(usageService);
+        verifyNoInteractions(spendLimitService);
     }
 
     @Test
@@ -115,5 +119,22 @@ class AskControllerTest {
         controller.ask(new AskRequest("skills?"), auth);
 
         verify(usageService).record(2L, "answer", AnswerService.MODEL, 100, 20);
+    }
+
+    @Test
+    void blocksBeforeGeminiWhenDailyLimitIsReached() {
+        DocumentChunk c1 = new DocumentChunk();
+        c1.setPage(1);
+        List<ScoredChunk> chunks = List.of(new ScoredChunk(c1, 0.3));
+
+        when(searchService.searchWithThreshold(2L, "skills?")).thenReturn(chunks);
+        when(spendLimitService.isOverLimit(2L)).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> controller.ask(new AskRequest("skills?"), auth));
+
+        assertEquals(429, ex.getStatusCode().value());
+        verifyNoInteractions(answerService);
+        verifyNoInteractions(usageService);
     }
 }

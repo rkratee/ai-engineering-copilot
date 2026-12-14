@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import com.kratee.copilot.usage.SpendLimitService;
 import com.kratee.copilot.usage.UsageService;
 
 import jakarta.validation.Valid;
@@ -26,14 +27,17 @@ public class AskStreamController {
     private final AnswerService answerService;
     private final AnswerCache answerCache;
     private final UsageService usageService;
+    private final SpendLimitService spendLimitService;
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
     public AskStreamController(SearchService searchService, AnswerService answerService,
-                               AnswerCache answerCache, UsageService usageService) {
+                               AnswerCache answerCache, UsageService usageService,
+                               SpendLimitService spendLimitService) {
         this.searchService = searchService;
         this.answerService = answerService;
         this.answerCache = answerCache;
         this.usageService = usageService;
+        this.spendLimitService = spendLimitService;
     }
 
     @PostMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -57,6 +61,11 @@ public class AskStreamController {
                     emitter.send(SseEmitter.event().name("answer")
                             .data("I could not find that in your documents"));
                     emitter.complete();
+                    return;
+                }
+
+                if (spendLimitService.isOverLimit(ownerId)) {
+                    sendError(emitter, "Daily usage limit reached, please try again tomorrow");
                     return;
                 }
 

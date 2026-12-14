@@ -1,12 +1,15 @@
 package com.kratee.copilot.document;
 
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.kratee.copilot.usage.SpendLimitService;
 import com.kratee.copilot.usage.UsageService;
 
 import java.util.List;
@@ -20,13 +23,16 @@ public class AskController {
     private final AnswerService answerService;
     private final AnswerCache answerCache;
     private final UsageService usageService;
+    private final SpendLimitService spendLimitService;
 
     public AskController(SearchService searchService, AnswerService answerService,
-                         AnswerCache answerCache, UsageService usageService) {
+                         AnswerCache answerCache, UsageService usageService,
+                         SpendLimitService spendLimitService) {
         this.searchService = searchService;
         this.answerService = answerService;
         this.answerCache = answerCache;
         this.usageService = usageService;
+        this.spendLimitService = spendLimitService;
     }
 
     @PostMapping
@@ -42,6 +48,11 @@ public class AskController {
 
         if (chunks.isEmpty()) {
             return new AskResponse("I could not find that in your documents", List.of());
+        }
+
+        if (spendLimitService.isOverLimit(ownerId)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Daily usage limit reached, please try again tomorrow");
         }
 
         GeminiAnswer result = answerService.askRaw(request.question(), chunks);

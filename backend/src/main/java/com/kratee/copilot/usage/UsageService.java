@@ -16,13 +16,16 @@ public class UsageService {
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
 
     private final UsageLogRepository repository;
+    private final SpendLimitService spendLimitService;
     private final BigDecimal inputPricePerMillion;
     private final BigDecimal outputPricePerMillion;
 
     public UsageService(UsageLogRepository repository,
+                        SpendLimitService spendLimitService,
                         @Value("${app.pricing.input-per-million}") BigDecimal inputPricePerMillion,
                         @Value("${app.pricing.output-per-million}") BigDecimal outputPricePerMillion) {
         this.repository = repository;
+        this.spendLimitService = spendLimitService;
         this.inputPricePerMillion = inputPricePerMillion;
         this.outputPricePerMillion = outputPricePerMillion;
     }
@@ -30,10 +33,14 @@ public class UsageService {
     @Async
     public void record(Long ownerId, String callType, String model,
                        int inputTokens, int outputTokens) {
+        BigDecimal cost = inputPricePerMillion.multiply(BigDecimal.valueOf(inputTokens))
+                .add(outputPricePerMillion.multiply(BigDecimal.valueOf(outputTokens)))
+                .divide(MILLION, 6, RoundingMode.HALF_UP);
+
+        // counter first: if it has to rebuild from the database, this call's row is not saved yet
+        spendLimitService.add(ownerId, cost);
+
         try {
-            BigDecimal cost = inputPricePerMillion.multiply(BigDecimal.valueOf(inputTokens))
-                    .add(outputPricePerMillion.multiply(BigDecimal.valueOf(outputTokens)))
-                    .divide(MILLION, 6, RoundingMode.HALF_UP);
             repository.save(new UsageLog(ownerId, callType, model, inputTokens, outputTokens, cost));
         } catch (Exception e) {
             log.warn("Could not save usage log for owner {}", ownerId, e);
