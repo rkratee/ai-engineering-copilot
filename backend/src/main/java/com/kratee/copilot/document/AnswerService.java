@@ -29,6 +29,9 @@ public class AnswerService {
     private static final String STREAM_URL =
             "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":streamGenerateContent?alt=sse";
 
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+
     private final RestClient client;
     private final String apiKey;
 
@@ -101,24 +104,37 @@ public class AnswerService {
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
         AtomicReference<TokenUsage> usage = new AtomicReference<>(new TokenUsage(0, 0));
         try {
-            String json = new ObjectMapper().writeValueAsString(body);
+            String json = MAPPER.writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(STREAM_URL))
                     .header("x-goog-api-key", apiKey)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json))
                     .build();
-            HttpResponse<Stream<String>> response =
-                    HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofLines());
-            if (response.statusCode() == 503 || response.statusCode() == 429) {
-                throw new AnswerServiceBusyException("The answer service is busy, please try again", null);
+
+            // retry only before any piece has been sent to the user: 503 and 429 arrive before any text
+            HttpResponse<Stream<String>> response = null;
+            long waitMs = 1000;
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                response = HTTP.send(request, HttpResponse.BodyHandlers.ofLines());
+                int status = response.statusCode();
+                if (status != 503 && status != 429) {
+                    break;
+                }
+                response.body().close();
+                if (attempt == 3) {
+                    throw new AnswerServiceBusyException("The answer service is busy, please try again", null);
+                }
+                Thread.sleep(waitMs);
+                waitMs *= 2;
             }
+
             if (response.statusCode() != 200) {
                 throw new IllegalStateException("Answer service error: " + response.statusCode());
             }
             response.body().forEach(line -> {
                 if (line.startsWith("data:")) {
-                    JsonNode node = new ObjectMapper().readTree(line.substring(5).trim());
+                    JsonNode node = MAPPER.readTree(line.substring(5).trim());
                     String text = node.path("candidates").path(0).path("content")
                             .path("parts").path(0).path("text").asText();
                     if (!text.isEmpty()) {
@@ -132,6 +148,9 @@ public class AnswerService {
             });
             return usage.get();
         } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             throw new IllegalStateException("Streaming failed", e);
         }
     }
