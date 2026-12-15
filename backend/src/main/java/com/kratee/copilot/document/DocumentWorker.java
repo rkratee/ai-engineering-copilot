@@ -18,7 +18,7 @@ public class DocumentWorker {
     private final FileStorageService storage;
     private final TextExtractor extractor;
     private final Chunker chunker;
-    private final DocumentChunkRepository chunkRepository;
+    private final ChunkWriter chunkWriter;
     private final EmbeddingService embeddingService;
     private final AnswerCache answerCache;
 
@@ -26,14 +26,14 @@ public class DocumentWorker {
                           FileStorageService storage,
                           TextExtractor extractor,
                           Chunker chunker,
-                          DocumentChunkRepository chunkRepository,
+                          ChunkWriter chunkWriter,
                           EmbeddingService embeddingService,
                           AnswerCache answerCache) {
         this.documents = documents;
         this.storage = storage;
         this.extractor = extractor;
         this.chunker = chunker;
-        this.chunkRepository = chunkRepository;
+        this.chunkWriter = chunkWriter;
         this.embeddingService = embeddingService;
         this.answerCache = answerCache;
     }
@@ -57,8 +57,7 @@ public class DocumentWorker {
                 List<DocumentChunk> rows = chunks.stream()
                         .map(c -> new DocumentChunk(null, doc.getId(), c.index(), c.page(), c.text(), embeddingService.embed(c.text())))
                         .toList();
-                chunkRepository.deleteByDocumentId(doc.getId());
-                chunkRepository.saveAll(rows);
+                chunkWriter.replaceChunks(doc.getId(), rows);
 
                 log.info("Saved {} chunks from {}", rows.size(), doc.getFileName());
                 documents.claim(doc.getId(), DocumentStatus.PROCESSING, DocumentStatus.READY);
