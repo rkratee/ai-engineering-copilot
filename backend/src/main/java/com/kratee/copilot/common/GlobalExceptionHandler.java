@@ -2,10 +2,13 @@ package com.kratee.copilot.common;
 
 import com.kratee.copilot.document.AnswerServiceBusyException;
 import com.kratee.copilot.document.DocumentNotFoundException;
+import com.kratee.copilot.document.EmbeddingBusyException;
 import com.kratee.copilot.document.InvalidFileException;
 import com.kratee.copilot.user.EmailAlreadyExistsException;
 import java.util.HashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -15,6 +18,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(EmailAlreadyExistsException.class)
     public ResponseEntity<Map<String, String>> handleDuplicate(EmailAlreadyExistsException ex) {
@@ -52,5 +57,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AnswerServiceBusyException.class)
     public ResponseEntity<Map<String, String>> handleBusy(AnswerServiceBusyException ex) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(EmbeddingBusyException.class)
+    public ResponseEntity<Map<String, String>> handleEmbeddingBusy(EmbeddingBusyException ex) {
+        log.warn("Embedding service busy", ex);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "The search service is busy, please try again"));
     }
 }

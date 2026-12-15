@@ -91,6 +91,8 @@ public class AskStreamController {
                             new AnswerCache.CachedAnswer(fullAnswer.toString(), pages));
                 }
                 emitter.complete();
+            } catch (EmbeddingBusyException e) {
+                sendError(emitter, "The search service is busy, please try again");
             } catch (AnswerServiceBusyException e) {
                 sendError(emitter, "The answer service is busy, please try again");
             } catch (Exception e) {
