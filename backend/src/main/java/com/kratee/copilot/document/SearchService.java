@@ -40,4 +40,17 @@ public class SearchService {
         }
         return found;
     }
+
+    // Used by the eval: top chunks with their distance, no cutoff applied
+    public List<ScoredChunk> searchScored(Long ownerId, String question) {
+        float[] vector = embeddingService.embed(question);
+        String asText = Arrays.toString(vector);
+        List<ChunkHit> hits = chunkRepository.findNearestWithDistance(ownerId, asText, TOP_K);
+        List<ScoredChunk> all = new ArrayList<>();
+        for (ChunkHit hit : hits) {
+            DocumentChunk chunk = chunkRepository.findById(hit.getId()).orElseThrow();
+            all.add(new ScoredChunk(chunk, hit.getDistance()));
+        }
+        return all;
+    }
 }
