@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { askStream } from './api'
+import ReactMarkdown from 'react-markdown'
 
 export default function Chat() {
     const [question, setQuestion] = useState('')
@@ -51,7 +52,11 @@ export default function Chat() {
             </form>
 
             {error && <div className="msg error">{error}</div>}
-            {answer && <div className="profile" style={{ whiteSpace: 'pre-wrap' }}>{answer}</div>}
+            {answer && (
+                <div className="profile answer">
+                    <ReactMarkdown>{answer}</ReactMarkdown>
+                </div>
+            )}
             {pages.length > 0 && <p className="subtitle">Pages checked: {pages.join(', ')}</p>}
         </div>
     )

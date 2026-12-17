@@ -89,3 +89,7 @@ button:active { transform: translateY(1px); }
 @media (min-width: 1200px) { :root { font-size: 18px; } }
 @media (min-width: 1800px) { :root { font-size: 22px; } }
 @media (min-width: 2400px) { :root { font-size: 26px; } }
+
+.answer p { margin: 0 0 0.6em; }
+.answer p:last-child { margin-bottom: 0; }
+.answer ul, .answer ol { margin: 0.4em 0; padding-left: 1.3rem; }
