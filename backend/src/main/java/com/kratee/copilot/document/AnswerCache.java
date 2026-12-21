@@ -7,13 +7,16 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+import java.util.ArrayList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 @Component
 public class AnswerCache {
@@ -60,8 +63,19 @@ public class AnswerCache {
 
     public void clearForOwner(long ownerId) {
         try {
-            Set<String> keys = redis.keys("answer:" + ownerId + ":*");
-            if (keys != null && !keys.isEmpty()) {
+            ScanOptions options = ScanOptions.scanOptions()
+                    .match("answer:" + ownerId + ":*")
+                    .count(100)
+                    .build();
+
+            List<String> keys = new ArrayList<>();
+            try (Cursor<String> cursor = redis.scan(options)) {
+                while (cursor.hasNext()) {
+                    keys.add(cursor.next());
+                }
+            }
+
+            if (!keys.isEmpty()) {
                 redis.delete(keys);
             }
         } catch (Exception e) {
