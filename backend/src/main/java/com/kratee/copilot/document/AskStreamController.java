@@ -6,6 +6,8 @@ import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +24,8 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/ask/stream")
 public class AskStreamController {
+
+    private static final Logger log = LoggerFactory.getLogger(AskStreamController.class);
 
     private final SearchService searchService;
     private final AnswerService answerService;
@@ -92,10 +96,13 @@ public class AskStreamController {
                 }
                 emitter.complete();
             } catch (EmbeddingBusyException e) {
+                log.warn("Embedding service busy while answering for owner {}", ownerId);
                 sendError(emitter, "The search service is busy, please try again");
             } catch (AnswerServiceBusyException e) {
+                log.warn("Answer service busy while answering for owner {}", ownerId);
                 sendError(emitter, "The answer service is busy, please try again");
             } catch (Exception e) {
+                log.error("Streaming answer failed for owner {}", ownerId, e);
                 sendError(emitter, "Something went wrong, please try again");
             }
         });
