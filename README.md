@@ -164,3 +164,25 @@ Prerequisites: Java 17, Node.js (LTS), PostgreSQL 18 with the pgvector extension
 **Real client IP behind nginx.** nginx passes `X-Forwarded-For`, and the backend trusts it only from the proxy, so the login rate limit counts per user, not per nginx.
 
 **Tests and CI.** GitHub Actions runs the backend tests (with Postgres and Redis containers) and builds the frontend on every push. Tests that call the real Gemini API are skipped in CI and run locally. The retrieval eval runs only on request.
+
+## Deployed on AWS
+
+The app runs as a demo on an AWS EC2 server (t3.small, Ubuntu) in Mumbai.
+Docker Compose runs four containers: frontend (nginx), backend (Spring Boot), PostgreSQL with pgvector, and Redis.
+
+**Network**
+- Only nginx on port 80 is open to users.
+- SSH (port 22) is open only to my own IP.
+- Postgres and Redis have no published ports. The backend reaches them over Docker's private network.
+
+**Run on the server**
+docker compose -f docker-compose.prod.yml up -d --build
+
+`docker-compose.prod.yml` uses `restart: unless-stopped`, so containers come back after a crash or a reboot. The normal `docker-compose.yml` is for local development.
+
+**Backup**
+./scripts/backup.sh
+This saves a dated SQL dump of the database to `~/backups`. A backup on the same server only protects against mistakes, so I would copy it to S3 or another machine.
+
+**Not production yet**
+No HTTPS or domain, no monitoring or alerts, open signup, and the public IP changes when the instance is stopped and started. The instance is stopped when I'm not demoing.
