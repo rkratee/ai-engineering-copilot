@@ -97,7 +97,7 @@ sequenceDiagram
 - [x] Document upload, list, delete
 - [x] Knowledge assistant: text extraction, chunking, RAG, streaming, citations, evals
 - [x] Docker image for every part, full Docker Compose, CI on every push
-- [ ] First deployment on AWS
+- [x] First deployment on AWS
 - [ ] PR reviewer
 - [ ] Analytics module
 - [ ] Decision log, demo video
